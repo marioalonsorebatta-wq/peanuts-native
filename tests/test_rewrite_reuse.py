@@ -41,17 +41,17 @@ class Rewrite(unittest.TestCase):
     def profile(self, rows, patches=None, fps=None):
         """game.tsv with build rows [(version, display, main ID, sdk ID)]; patches.py text (None: no file); fps_decouple value"""
         t = 'title_id\t0100000000BB0000\n' + ''.join(f'build\t{v}\t{d}\tmain={m}\tsdk={s}\n' for v, d, m, s in rows) + (f'fps_decouple\t{fps}\n' if fps else '')
-        (self.prof / 'game.tsv').write_text(t)
+        (self.prof / 'game.tsv').write_text(t, encoding='utf-8', newline='\n')
         p = self.prof / 'patches.py'
         if patches is None: p.unlink(missing_ok=True)
-        else: p.write_text(patches)
+        else: p.write_text(patches, encoding='utf-8', newline='\n')
         rr._LOADED.pop(os.path.realpath(p), None)
         return game.Game(self.prof)
 
     def built(self, name, src, g, key='key-1', binary=b'patched'):
         """A module the rewrite made: its files and key in the pack, and its record"""
-        (self.out / f'{name}.patched.bin').write_bytes(binary); (self.out / f'{name}.fixups.tsv').write_text('layout\n')
-        (self.out / f'{name}.android.key').write_text(key + '\n')
+        (self.out / f'{name}.patched.bin').write_bytes(binary); (self.out / f'{name}.fixups.tsv').write_text('layout\n', encoding='utf-8', newline='\n')
+        (self.out / f'{name}.android.key').write_text(key + '\n', encoding='utf-8', newline='\n')
         rr.record(name, src, self.out, g, REWRITER)
 
     def src(self, name, b):
@@ -83,19 +83,19 @@ class Rewrite(unittest.TestCase):
         # patch_nso.py loads only sdk_patches.py and the selected profile's patches.py: another profile's file, even one that names this build, does not change the rewrite
         os.environ['DM_GAMES_DIR'] = str(self.d / 'games')
         other = self.d / 'games' / '0100000000CC0000'; other.mkdir()
-        (other / 'patches.py').write_text(f'CUTS = {{{SDK!r}: []}}\n')
+        (other / 'patches.py').write_text(f'CUTS = {{{SDK!r}: []}}\n', encoding='utf-8', newline='\n')
         sdk = self.src('sdk', module(SDK))
         self.built('sdk', sdk, self.profile([('v1', '1.0.0', MAIN_A, SDK)]))
         self.assertTrue(self.keeps('sdk', sdk, self.profile([('v1', '1.0.0', MAIN_A, SDK), ('v2', '1.0.1', MAIN_B, SDK)])))
         self.built('sdk', sdk, self.profile([('v1', '1.0.0', MAIN_A, SDK)]))
-        (other / 'patches.py').write_text(f'CUTS = {{{SDK!r}: [(0, "00", "00", "x")]}}\n'); rr._LOADED.clear()
+        (other / 'patches.py').write_text(f'CUTS = {{{SDK!r}: [(0, "00", "00", "x")]}}\n', encoding='utf-8', newline='\n'); rr._LOADED.clear()
         self.assertTrue(self.keeps('sdk', sdk, self.profile([('v1', '1.0.0', MAIN_A, SDK), ('v2', '1.0.1', MAIN_B, SDK)])))
 
     def test_table_file_rows_for_this_build_rewrite_it(self):
         # the profile's patch tables as data (patches.tsv) count as its patches.py does: rows of the module's build are in its part, rows of another build are not
         def prof(why):
             g = self.profile([('v1', '1.0.0', MAIN_A, SDK), ('v2', '1.0.1', MAIN_B, SDK)])
-            t = self.prof / 'patches.tsv'; t.write_text(f'format\t1\ncut\t{MAIN_A}\t0x0\t00000000\t1f2003d5\t{why}\n'); rr._LOADED.pop(os.path.realpath(t), None)
+            t = self.prof / 'patches.tsv'; t.write_text(f'format\t1\ncut\t{MAIN_A}\t0x0\t00000000\t1f2003d5\t{why}\n', encoding='utf-8', newline='\n'); rr._LOADED.pop(os.path.realpath(t), None)
             return g
         main, sdk = self.src('main', module(MAIN_A)), self.src('sdk', module(SDK))
         self.built('main', main, prof('a'))
@@ -128,16 +128,16 @@ class Rewrite(unittest.TestCase):
         self.built('sdk', sdk, g)
         (self.out / 'sdk.fixups.tsv').unlink()
         self.assertFalse(self.keeps('sdk', sdk, g))
-        (self.out / 'sdk.fixups.tsv').write_text('layout\n')
+        (self.out / 'sdk.fixups.tsv').write_text('layout\n', encoding='utf-8', newline='\n')
         self.assertTrue(self.keeps('sdk', sdk, g))
 
     def test_no_record_no_folder_other_key(self):
         sdk = self.src('sdk', module(SDK))
         g = self.profile([('v1', '1.0.0', MAIN_A, SDK)])
-        (self.out / 'sdk.patched.bin').write_bytes(b'p'); (self.out / 'sdk.android.key').write_text('key-1\n')
+        (self.out / 'sdk.patched.bin').write_bytes(b'p'); (self.out / 'sdk.android.key').write_text('key-1\n', encoding='utf-8', newline='\n')
         self.assertFalse(self.keeps('sdk', sdk, g))   # no record
         self.built('sdk', sdk, g)
-        (self.out / 'sdk.android.key').write_text('key-0\n')   # the pack's key is not the recorded one
+        (self.out / 'sdk.android.key').write_text('key-0\n', encoding='utf-8', newline='\n')   # the pack's key is not the recorded one
         self.assertFalse(self.keeps('sdk', sdk, g))
         self.built('sdk', sdk, g)
         os.environ['PN_REUSE'] = '0'   # env.txt: off
@@ -158,7 +158,7 @@ class Restore(Rewrite):
     def made(self, g, main):
         for f, b in self.FILES.items(): (self.out / f).write_bytes(b)
         (self.out / rr.SHARED).write_bytes(self.OLD_SRC)
-        (self.out / 'main.android.key').write_text('key-1\n')
+        (self.out / 'main.android.key').write_text('key-1\n', encoding='utf-8', newline='\n')
         (self.out / 'sdk.patched.bin').write_bytes(b'not main\'s')   # another module's file beside it: not in main's copy
         rr.record('main', main, self.out, g, REWRITER)
 
@@ -204,7 +204,7 @@ class Restore(Rewrite):
         self.made(g, main)
         rec, copy = self.d / 'reuse' / 'rewrite' / 'main.tsv', self.d / 'reuse' / 'rewrite' / 'main.files' / 'main.fixups.tsv'
         whole = rec.read_text(); copy.unlink()   # as an earlier version recorded a pack whose layout had gone
-        rec.write_text(''.join(l for l in whole.splitlines(True) if not l.startswith('file\tmain.fixups.tsv\t'))); self.assertNotEqual(rec.read_text(), whole)
+        rec.write_text(''.join(l for l in whole.splitlines(True) if not l.startswith('file\tmain.fixups.tsv\t')), encoding='utf-8', newline='\n'); self.assertNotEqual(rec.read_text(), whole)
         p = self.new_pack()
         self.assertFalse(rr.restore('main', main, p, g, 'key-2', REWRITER))
         self.assertEqual(list(p.iterdir()), [])
@@ -347,7 +347,7 @@ class Tables(Rewrite):
         # reach another pack, where the loader would apply it to a module rewritten without it
         src = self.src('main', module(MAIN_A))
         g = self.profile([('v1', '1.0.0', MAIN_A, SDK)], f'CUTS = {{{MAIN_A!r}: []}}\n')
-        (self.out / 'main.xmod.tsv').write_text('left by a build with mods\n')
+        (self.out / 'main.xmod.tsv').write_text('left by a build with mods\n', encoding='utf-8', newline='\n')
         self.built('main', src, g)
         other = self.d / 'other-build-folder'; other.mkdir()
         self.assertTrue(rr.restore('main', src, other, g, 'key-2', REWRITER))
@@ -357,7 +357,7 @@ class Tables(Rewrite):
         # a registered build gets no main.match.tsv from patch_nso.py: one in the pack is an earlier, unregistered build's
         src = self.src('main', module(MAIN_A))
         g = self.profile([('v1', '1.0.0', MAIN_A, SDK)], f'CUTS = {{{MAIN_A!r}: []}}\n')
-        (self.out / 'main.match.tsv').write_text(f'# main {MAIN_B}: not a registered build\n')
+        (self.out / 'main.match.tsv').write_text(f'# main {MAIN_B}: not a registered build\n', encoding='utf-8', newline='\n')
         self.built('main', src, g)
         other = self.d / 'other-build-folder'; other.mkdir()
         self.assertTrue(rr.restore('main', src, other, g, 'key-2', REWRITER))
@@ -376,8 +376,8 @@ class BuildSrc(unittest.TestCase):
     def setUp(self):
         Rewrite.setUp(self)
         for gid in ('0100000000BB0000', '0100000000EE0000'):   # the selected profile's (the tests' game) and another game's
-            more = self.d / 'more' / gid; more.mkdir(parents=True); (more / 'patches.py').write_text('CUTS = {}\n')
-            (more / 'game.tsv').write_text('modules\tmain\n'); (more / 'patches.tsv').write_text('format\t1\n')   # and its tables as data, listed as well
+            more = self.d / 'more' / gid; more.mkdir(parents=True); (more / 'patches.py').write_text('CUTS = {}\n', encoding='utf-8', newline='\n')
+            (more / 'game.tsv').write_text('modules\tmain\n', encoding='utf-8', newline='\n'); (more / 'patches.tsv').write_text('format\t1\n', encoding='utf-8', newline='\n')   # and its tables as data, listed as well
         os.environ['DM_GAMES_DIR'] = str(self.d / 'more')
         import test_xmod
         src = self.d / 'rewrite' / 'main'; src.parent.mkdir(); src.write_bytes(test_xmod.module({0x100: 0xD65F03C0}))   # a RET

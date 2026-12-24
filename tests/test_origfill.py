@@ -219,7 +219,7 @@ class Game(unittest.TestCase):
         p = self.pack('p')
         r = self.run_cli(p.dir, nup)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn('Game.nup:update/65536/exefs/main', r.stdout)
+        self.assertIn('Game.nup:' + os.path.join('update', '65536', 'exefs', 'main'), r.stdout)
         self.assertEqual(p.orig.read_bytes(), p.want)
 
     def test_exefs_folder_and_file(self):
