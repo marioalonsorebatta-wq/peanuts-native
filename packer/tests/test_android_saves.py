@@ -149,13 +149,27 @@ class LauncherJvm(unittest.TestCase):
         cls.tmp.cleanup()
 
     def java(self, *args, **kw):
-        return subprocess.run(['java', '-cp', str(self.classes), 'dev.peanuts.app.LauncherJvmTest', *map(str, args)], capture_output=True, text=True, **kw)
+        kw.setdefault('timeout', 120)
+        return subprocess.run(['java', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-cp', str(self.classes),
+                               'dev.peanuts.app.LauncherJvmTest', *map(str, args)], capture_output=True, text=True, encoding='utf-8', **kw)
 
     def test_saves_and_profiles(self):
         with tempfile.TemporaryDirectory() as d:
             r = self.java(d)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertTrue(r.stdout.startswith('ok '), r.stdout)
+
+    def test_canonical_path_links(self):
+        with tempfile.TemporaryDirectory() as d:
+            target, probe = Path(d) / 'target', Path(d) / 'probe'
+            target.mkdir()
+            try:
+                probe.symlink_to(target, target_is_directory=True)
+            except (OSError, NotImplementedError) as e:
+                self.skipTest(f'host cannot create symbolic links: {e}')
+            probe.unlink()
+            r = self.java('links', d)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_lock_held_by_another_process(self):
         with tempfile.TemporaryDirectory() as d:

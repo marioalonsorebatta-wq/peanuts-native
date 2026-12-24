@@ -782,3 +782,12 @@
 - **Fix:** `FrontendLaunch.ready` now accepts a pack when `Pack.playableLibrary(packDir, id)` is non-null (short-circuiting after `Pack.libraryProblem`, keeping modded variant packs strict as in `#514` and `guestVulkan` packs strict via `Pack.playableLibrary`), so frontends start the game directly with the `"frontend"` extra as Play on Home does.
 - **Check:** `packer/tests/test_android_frontend.py` (`FrontendPlayableShaders`), `tests/test_frontend_folder.py`, `tests/test_mod_play_gate.py`, `tests/test_swap_screens.py`, `packer/tests/test_android_adbcontrol.py`. Not run on a device.
 - **Found on:** Bayonetta 3 (`01004A4010FEA000`) launched from Cocoon 3.13 on Peanuts Native 0.2.0 with a pack built on 0.1.11 (GitHub issue #2695). Applies to every game launched from a frontend or home-screen shortcut.
+
+
+### Canonical save-path checks on Windows
+
+- **Symptom:** the desktop JVM save test can copy its synthetic backup into itself until it runs out of path length or time.
+- **Cause:** `SaveStore.inside` appended `/` to canonical paths, but Windows children use backslashes. The overlap check missed a backup folder inside the source.
+- **Fix:** canonical paths are compared as filesystem paths with `Path.startsWith`, so equal paths and real children match while a sibling sharing the name prefix does not. The save-start stamp uses an atomic replacing move; Windows does not replace an existing destination with `File.renameTo`.
+- **Check:** `packer/tests/test_android_saves.py` runs the JVM backup, restore, lock and repeated-build cases on invented files. The child-path assertion runs before attempting the nested backup, so the old implementation fails promptly. Symlink and POSIX permission cases report unavailable host capabilities separately; other save cases still run. No player save is used.
+- **Found on:** Windows with JDK 21 targeting Java 17, using the desktop JVM fixtures.

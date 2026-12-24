@@ -179,7 +179,7 @@ class Build(unittest.TestCase):
     def test_cluster_warning(self):
         """A shader cache on a drive with large allocation units (exFAT's 1 MiB) is warned about, at the nearest folder that exists; a local disk's 4 KiB,
         and a drive statvfs cannot read, are not"""
-        real = os.statvfs
+        real = getattr(os, 'statvfs', None)
         seen = []
         def fake(unit):
             def f(p): seen.append(str(p)); return type('S', (), {'f_frsize': unit})()
@@ -199,15 +199,16 @@ class Build(unittest.TestCase):
                 os.statvfs = broken
                 self.assertIsNone(pb.cluster_warning(missing))
         finally:
-            os.statvfs = real
+            if real is None: del os.statvfs
+            else: os.statvfs = real
 
     def test_shader_cache(self):
         """The cache folder the cluster warning looks at: both spellings of --shader-cache, else the default beside the game"""
-        game = Path('/g/Game.nsp')
+        game = Path('/g/Game.nsp').absolute()
         self.assertEqual(pb.shader_cache(game, 'app', ['--shader-cache', '/c/one', '--x']), Path('/c/one'))
         self.assertEqual(pb.shader_cache(game, 'app', ['--x', '--shader-cache=/c/two']), Path('/c/two'))
-        self.assertEqual(pb.shader_cache(game, 'app', ['--shader-cache']), Path('/g/app-work/android-shaders/lib'))
-        self.assertEqual(pb.shader_cache(game, None, []), Path('/g/Game-work/android-shaders/lib'))
+        self.assertEqual(pb.shader_cache(game, 'app', ['--shader-cache']), game.parent / 'app-work/android-shaders/lib')
+        self.assertEqual(pb.shader_cache(game, None, []), game.parent / 'Game-work/android-shaders/lib')
 
     def test_real_worker_build(self):
         """build_unoodle on this machine: the worker, or a reason; never an exception. (tests/test_unoodle.py tests the worker itself)"""

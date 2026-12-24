@@ -42,6 +42,11 @@ public final class LauncherJvmTest {
     }
 
     public static void main(String[] args) throws Exception {
+        if (args[0].equals("links")) {
+            canonicalLinks(new File(args[1]));
+            System.out.println("ok " + n);
+            return;
+        }
         if (args[0].equals("recover")) {
             try { System.out.println(SaveStore.recover(new File(args[1])) ? "recovered" : "nothing"); } catch (IOException e) { System.out.println("refused: " + e.getMessage()); }
             return;
@@ -177,6 +182,10 @@ public final class LauncherJvmTest {
         List<SaveStore.Backup> l = SaveStore.list(bk);
         check(l.size() == 2 && l.get(0).name.equals("20261103-140000-2"), "list: the two backups, newest first, nothing else");
         check(l.get(0).source.equals(s.getAbsolutePath()) && l.get(0).bytes == before.bytes, "list: source and size from the manifest");
+        check(SaveStore.inside(s, s), "the same canonical path is inside itself");
+        check(SaveStore.inside(new File(s, "inside"), s), "a child is inside on the host platform");
+        check(!SaveStore.inside(new File(s.getPath() + "-sibling"), s), "a shared name prefix is not a child");
+        check(SaveStore.inside(s, s.toPath().toAbsolutePath().getRoot().toFile()), "the filesystem root contains the save");
         try { SaveStore.backup(s, new File(s, "inside"), "x"); check(false, "a backups folder inside the save is refused"); } catch (IOException e) { n++; }
         try { SaveStore.backup(new File(t, "nothing"), bk, "x"); check(false, "no save folder is refused"); } catch (IOException e) { n++; }
     }
@@ -456,11 +465,6 @@ public final class LauncherJvmTest {
         write(new File(a, "x.bin"), "x");
         try { SaveStore.restore(a, s, bk, "x"); check(false, "import from <save>.restore is refused"); } catch (IOException e) { n++; }
         try { SaveStore.restore(new File(s.getPath() + ".work"), s, bk, "x"); check(false, "import from <save>.work is refused"); } catch (IOException e) { n++; }
-        // a path through a link to the save is the save (canonical paths)
-        File link = new File(t, "link");
-        Files.createSymbolicLink(link.toPath(), s.getParentFile().toPath());
-        check(SaveStore.inside(new File(link, s.getName() + "/common"), s), "inside() by canonical paths");
-        check(SaveStore.refuseSource(new File(link, s.getName()), s) != null, "the save through a link is refused as a source");
         // stale leftovers: old .partial-* and orphan manifests go, a finished backup (however old) and fresh leftovers stay
         SaveStore.Backup b = SaveStore.backup(s, bk, "20250101-000000");
         File partial = new File(bk, SaveStore.PARTIAL + "20250102-000000"), orphan = new File(bk, "20250103-000000" + SaveStore.MANIFEST), fresh = new File(bk, SaveStore.PARTIAL + "now");
@@ -477,6 +481,13 @@ public final class LauncherJvmTest {
         x.entries.put("Slot.bin", "f aa 1");
         y.entries.put("slot.bin", "f aa 1");
         check(x.diff(y) != null && x.diff(y, true) == null, "case-insensitive comparison");
+    }
+
+    static void canonicalLinks(File t) throws Exception {
+        File s = save(t, "links"), link = new File(t, "link");
+        Files.createSymbolicLink(link.toPath(), s.getParentFile().toPath());
+        check(SaveStore.inside(new File(link, s.getName() + "/common"), s), "inside() by canonical paths");
+        check(SaveStore.refuseSource(new File(link, s.getName()), s) != null, "the save through a link is refused as a source");
     }
 
     /** Everything under a folder (path → hash, size and time, "d" for a folder), lock files left out: the old save's folder before and after */
@@ -543,9 +554,9 @@ public final class LauncherJvmTest {
         write(new File(SaveStore.device(old5), "dev.bin"), "device five");
         before = snapshot(old5.getParentFile());
         new File(app5, "stuck").mkdirs();
-        check(app5.setWritable(false), "set up: a folder that cannot be cleared");   // the move of the main save fails after the device save went in
+        boolean readOnly = app5.setWritable(false);   // the move of the main save fails after the device save went in
         // the superuser clears a read-only folder all the same (a container, WSL's default user): the failure cannot be set up, and is checked as any other user
-        if (app5.canWrite()) { app5.setWritable(true); System.err.println("not checked as this user (it may write to a read-only folder): a copy that fails part way"); }
+        if (!readOnly || app5.canWrite()) { app5.setWritable(true); System.err.println("not checked on this host (cannot enforce a read-only folder): a copy that fails part way"); }
         else {
             r = SaveMigrate.migrate(old5, app5);
             app5.setWritable(true);

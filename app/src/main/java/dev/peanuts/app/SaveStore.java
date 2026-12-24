@@ -12,6 +12,7 @@ import java.nio.channels.OverlappingFileLockException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
+import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -774,8 +775,7 @@ final class SaveStore {
 
     /** Whether f is dir or inside it, by canonical paths */
     static boolean inside(File f, File dir) {
-        String fp = canon(f) + "/", dp = canon(dir) + "/";
-        return fp.startsWith(dp);
+        return new File(canon(f)).toPath().startsWith(new File(canon(dir)).toPath());
     }
 
     /** "1.2 MB" */
@@ -817,7 +817,7 @@ final class SaveStore {
         if (p != null && !p.isDirectory() && !p.mkdirs()) throw new IOException("cannot create " + p);
         File tmp = new File(stamp.getPath() + ".tmp");
         writeSynced(tmp, (start.trim() + "\n").getBytes(StandardCharsets.UTF_8));
-        if (!tmp.renameTo(stamp)) throw new IOException("cannot write " + stamp);
+        Files.move(tmp.toPath(), stamp.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         return made;
     }
 

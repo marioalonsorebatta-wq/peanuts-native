@@ -73,7 +73,7 @@ public final class ModBuildTest {
                 }
                 ModBuild.Plan plan = ModBuild.compose(List.of("main", "subsdk0", "sdk"), mods, true);
                 List<String> out = new ArrayList<>();
-                for (File f : plan.patchSets) out.add(root.toPath().relativize(f.toPath()).toString());
+                for (File f : plan.patchSets) out.add(root.toPath().relativize(f.toPath()).toString().replace(File.separatorChar, '/'));
                 System.out.println(String.join(",", out));
                 break;
             }

@@ -7,6 +7,7 @@ Kirby and the Forgotten Land's limits keep the game's own frame timer (mode 2, t
 Warehouse row that sets the mode to 0 ([main+0xA76728]+0x50) selects a fixed 1/60 s step that catches a late frame up with up to 10 updates and no drawing, which
 collapsed the overworld to 4-9 fps (GitHub issue #153; games/01004D300C5AE000/README.md, peanuts-docs/reference/frame-rate.md). These checks keep it from coming back."""
 import pathlib
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -28,6 +29,7 @@ def rows_of(tsv):
 
 
 class EveryProfile(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('cc'), 'needs a host C compiler with the undefined-behavior sanitizer')
     def test_rows_parse_in_full(self):
         cases = []
         for tsv in sorted(GAMES.glob('*/game.tsv')):

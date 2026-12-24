@@ -4,6 +4,7 @@ replays (vka_exec.c) decide through nvn_gpu_ts_segment, with DM_NVN_GPU_TS winni
 from pathlib import Path
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -65,6 +66,7 @@ class HostDefault(unittest.TestCase):
             c.write_text(f'#include "{h}"\n#include <stdio.h>\nint main(void) {{ int f = -1, s = nvn_gpu_ts_segment(0, 0, &f); printf("%d %d %d %d %d\\n", s, f, '
                          'nvn_gpu_ts_segment(0, 2, 0), nvn_gpu_ts_segment("submission", 1, 0), nvn_gpu_ts_segment("segment", 2, 0)); return 0; }\n')
             cc = os.environ.get('CC', 'cc')
+            if not shutil.which(cc): self.skipTest('no C compiler on the host; the native header test needs one')
             r = subprocess.run([cc, '-std=c11', '-o', str(Path(d, 't')), str(c)], capture_output=True, text=True)
             if r.returncode: self.skipTest(f'no C compiler: {r.stderr[:200]}')
             self.assertEqual(subprocess.run([str(Path(d, 't'))], capture_output=True, text=True).stdout.split(), ['1', '0', '0', '0', '1'])
